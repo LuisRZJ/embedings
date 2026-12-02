@@ -396,3 +396,12 @@
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+.app-access form {
+  display: grid;
+  gap: 8px;
+}
+
+.app-access form input {
+  display: block;
+  margin-top: 6px;
+}

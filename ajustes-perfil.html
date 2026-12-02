@@ -14,7 +14,6 @@
 <link rel="stylesheet" href="componentes/toast/toast.css">
 <link rel="stylesheet" href="componentes/navegacion/navegacion.css">
 <link rel="stylesheet" href="componentes/model-select/model-select.css">
-<link rel="stylesheet" href="componentes/collapsible/collapsible.css">
 <link rel="stylesheet" href="componentes/perfil-sync/perfil-sync.css">
 <script src="componentes/navegacion/navegacion-boot.js"></script>
 <style>
@@ -66,15 +65,7 @@
 
       <div id="openrouter-section">
       <p style="font-weight:700;font-size:14px;margin:14px 0 10px">OpenRouter</p>
-      <div class="grp">
-        <label for="apiKey">Clave de OpenRouter <span class="val"><a href="https://openrouter.ai/keys" target="_blank" rel="noopener">Crear clave ↗</a></span></label>
-        <div class="row">
-          <input class="hexin" id="apiKey" type="password" placeholder="sk-or-v1-..." autocomplete="off" spellcheck="false" aria-label="Clave de API de OpenRouter">
-          <button class="btn-mini" id="toggleKey" type="button">Mostrar</button>
-          <button class="btn-mini" id="copyKey" type="button">Copiar</button>
-        </div>
-        <p class="hint">Se guarda solo en tu navegador (localStorage). La misma clave se usa en Zona de pruebas.</p>
-      </div>
+      <p class="hint" data-provider-status="openrouter">Comprobando la configuración del servidor…</p>
 
       <div class="grp">
         <label for="modelId">ID del modelo <span class="val"><a href="https://openrouter.ai/models?filter=embeddings" target="_blank" rel="noopener">Ver modelos ↗</a></span></label>
@@ -99,14 +90,7 @@
 
       <div id="google-section" hidden>
       <p style="font-weight:700;font-size:14px;margin:18px 0 10px">Google (AI Studio)</p>
-      <div class="grp">
-        <label for="googleKey">Clave de Google <span class="val"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crear clave ↗</a></span></label>
-        <div class="row">
-          <input class="hexin" id="googleKey" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false" aria-label="Clave de API de Google">
-          <button class="btn-mini" id="toggleGoogleKey" type="button">Mostrar</button>
-          <button class="btn-mini" id="copyGoogleKey" type="button">Copiar</button>
-        </div>
-      </div>
+      <p class="hint" data-provider-status="google">Comprobando la configuración del servidor…</p>
 
       <div class="grp">
         <label for="googleModelId">ID del modelo <span class="val">embeddings</span></label>
@@ -133,7 +117,7 @@
     <!-- Perfil y Respaldo en la Nube -->
     <section class="card sync-card" id="perfil-panel">
       <h2>Perfil y Base de Datos (GitHub)</h2>
-      <p class="desc">Vincula un repositorio de GitHub como base de datos en la nube para respaldar, fusionar y restaurar la información del clasificador.</p>
+      <p class="desc">Respalda, fusiona y restaura las categorías y preferencias del clasificador.</p>
 
       <!-- Tarjeta de Perfil de GitHub -->
       <div class="sync-profile-badge" id="ghProfileBadge" hidden>
@@ -141,6 +125,7 @@
         <div class="sync-profile-info">
           <div class="sync-profile-name" id="ghName">Usuario</div>
           <a class="sync-profile-login" id="ghLogin" href="#" target="_blank" rel="noopener">@usuario</a>
+          <p class="hint" id="ghRepoInfo"></p>
         </div>
         <span class="sync-badge-status idle" id="ghStatusBadge">Sin verificar</span>
       </div>
@@ -150,7 +135,7 @@
         <div class="title">
           <span>Estado de sincronización</span>
         </div>
-        <div id="ghStatusDesc">Configura tu token y repositorio para consultar el estado en la nube.</div>
+        <div id="ghStatusDesc">Inicia sesión para consultar el respaldo en GitHub.</div>
         <div class="dates" id="ghDates"></div>
       </div>
 
@@ -166,15 +151,7 @@
         </label>
       </div>
 
-      <!-- Autenticación en Vercel -->
-      <div class="grp" id="ghPasswordGroup" hidden>
-        <label for="ghAuthPassword">Contraseña de acceso <span class="val">Protegido en Vercel</span></label>
-        <div class="row">
-          <input class="hexin" id="ghAuthPassword" type="password" placeholder="Ingresa tu contraseña de autenticación" autocomplete="current-password" aria-label="Contraseña de acceso al repositorio">
-          <button class="btn-mini" id="toggleGhPassword" type="button">Mostrar</button>
-        </div>
-        <p class="hint">Las credenciales de GitHub se gestionan en Vercel. Ingresa tu contraseña personal para autorizar las operaciones.</p>
-      </div>
+      <div class="grp app-access" data-app-access></div>
 
       <!-- Acciones de sincronización -->
       <div class="sync-actions">
@@ -184,53 +161,6 @@
         <button class="btn-danger" id="ghBtnRestore" type="button" hidden>Forzar restauración</button>
       </div>
 
-      <!-- Sección interna colapsable con los ajustes (colapsada por defecto) -->
-      <div class="sync-collapsible-box">
-        <div class="sync-collapsible-head" id="ghSettingsHead">
-          <h3>
-            <span>⚙ Ajustes del repositorio</span>
-            <span class="sub">Token, repositorio y opciones</span>
-          </h3>
-          <button class="collapse-btn" id="ghSettingsToggle" type="button" aria-expanded="false" aria-controls="ghSettingsBody" title="Expandir ajustes" aria-label="Expandir ajustes">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-          </button>
-        </div>
-        <div class="collapsible closed" id="ghSettingsBody" inert>
-          <div class="collapsible-in" style="padding-top:14px">
-            <div class="sync-env-notice" id="ghEnvNotice" hidden>
-              <span>🔒</span>
-              <span><b>Modo Vercel activo:</b> Credenciales aseguradas en variables de entorno del servidor.</span>
-            </div>
-
-            <div class="grp">
-              <label for="ghToken">Personal Access Token (GitHub) <span class="val"><a href="https://github.com/settings/tokens?type=beta" target="_blank" rel="noopener">Crear token ↗</a></span></label>
-              <div class="row">
-                <input class="hexin" id="ghToken" type="password" placeholder="ghp_... o github_pat_..." autocomplete="off" spellcheck="false" aria-label="Token de acceso personal de GitHub">
-                <button class="btn-mini" id="toggleGhToken" type="button">Mostrar</button>
-                <button class="btn-mini" id="copyGhToken" type="button">Copiar</button>
-              </div>
-              <p class="hint">Requiere permiso de lectura y escritura de contenidos (Contents: Read & Write) sobre el repositorio.</p>
-            </div>
-
-            <div class="sync-grid-2">
-              <div class="grp">
-                <label for="ghRepo">Repositorio (owner/repo)</label>
-                <input class="hexin" id="ghRepo" type="text" placeholder="tu-usuario/tu-repo" autocomplete="off" spellcheck="false">
-                <p class="hint">Puede ser privado o público.</p>
-              </div>
-              <div class="grp">
-                <label for="ghBranch">Rama</label>
-                <input class="hexin" id="ghBranch" type="text" placeholder="main" value="main" autocomplete="off" spellcheck="false">
-                <p class="hint">Por defecto: main.</p>
-              </div>
-            </div>
-
-            <div style="margin-top:14px">
-              <button class="btn-ghost" id="ghBtnTest" type="button" style="width:auto;padding:8px 14px">Probar conexión</button>
-            </div>
-          </div>
-        </div>
-      </div>
     </section>
 
     <footer class="foot">
@@ -243,17 +173,15 @@
 <div data-toast-root></div>
 <script src="componentes/panel-tema/panel-tema.js"></script>
 <script src="componentes/toast/toast.js"></script>
-<script src="componentes/collapsible/collapsible.js"></script>
 <script src="componentes/navegacion/navegacion.js"></script>
 <script src="componentes/model-select/model-select.js"></script>
+<script src="componentes/perfil-sync/acceso.js"></script>
 <script src="componentes/perfil-sync/perfil-sync.js"></script>
 <script>
 (function () {
   var LS_KEY = "embeddings-classifier-settings-v3";
-  var input = document.getElementById("apiKey");
   var modelInput = document.getElementById("modelId");
   var genInput = document.getElementById("genModelId");
-  var googleInput = document.getElementById("googleKey");
   var googleModelInput = document.getElementById("googleModelId");
   var googleGenInput = document.getElementById("googleGenModelId");
   var seg = document.getElementById("providerSeg");
@@ -272,7 +200,7 @@
     if (gSec) gSec.hidden = primaryProvider !== "google";
   }
 
-  /* Carga clave + proveedores + modelos (v3, con migración v2) sin tocar el resto. */
+  /* Carga proveedores y modelos (v3, con migración v2) sin tocar el resto. */
   function loadSettings() {
     try {
       var raw = localStorage.getItem(LS_KEY)
@@ -282,25 +210,21 @@
         return;
       }
       var d = JSON.parse(raw);
-      if (d && d.key) input.value = d.key;
-      if (d && d.googleKey) googleInput.value = d.googleKey;
-      if (d && d.model) modelInput.value = d.model;
-      if (d && d.genModel) genInput.value = d.genModel;
-      if (d && d.googleModel) googleModelInput.value = d.googleModel;
-      if (d && d.googleGenModel) googleGenInput.value = d.googleGenModel;
+      modelInput.value = d?.model || "";
+      genInput.value = d?.genModel || "";
+      googleModelInput.value = d?.googleModel || "";
+      googleGenInput.value = d?.googleGenModel || "";
       setSeg(d && d.primaryProvider === "google" ? "google" : "openrouter");
     } catch (e) { }
   }
 
-  /* Guarda claves + modelos + proveedor, preservando categorias, modo, dimensiones y tema. */
+  /* Guarda modelos y proveedor, preservando categorias, modo, dimensiones y tema. */
   function saveSettings() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
       try {
         var raw = localStorage.getItem(LS_KEY);
         var d = raw ? JSON.parse(raw) : {};
-        d.key = input.value.trim();
-        d.googleKey = googleInput.value.trim();
         d.model = modelInput.value.trim();
         d.genModel = genInput.value.trim();
         d.googleModel = googleModelInput.value.trim();
@@ -316,61 +240,6 @@
       } catch (e) { }
     }, 250);
   }
-
-  function copyValue(inp) {
-    var value = inp.value.trim();
-    if (!value) {
-      showToast("No hay clave para copiar", "Escribe tu clave primero.");
-      return;
-    }
-    function fallback() {
-      var ta = document.createElement("textarea");
-      ta.value = value;
-      ta.setAttribute("readonly", "");
-      ta.style.position = "absolute";
-      ta.style.left = "-9999px";
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        if (!document.execCommand("copy")) throw new Error();
-        showToast("Clave copiada", "Copiada al portapapeles.", "ok");
-      } catch (e) {
-        showToast("No se pudo copiar", e.message || "");
-      }
-      ta.remove();
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(value).then(
-        function () { showToast("Clave copiada", "Copiada al portapapeles.", "ok"); },
-        fallback
-      );
-    } else {
-      fallback();
-    }
-  }
-
-  function wireKey(inp) {
-    var isGh = inp.id === "ghToken";
-    var toggle = document.getElementById(isGh ? "toggleGhToken" : (inp === input ? "toggleKey" : "toggleGoogleKey"));
-    var copy = document.getElementById(isGh ? "copyGhToken" : (inp === input ? "copyKey" : "copyGoogleKey"));
-    if (toggle) {
-      toggle.addEventListener("click", function () {
-        var show = inp.type === "password";
-        inp.type = show ? "text" : "password";
-        toggle.textContent = show ? "Ocultar" : "Mostrar";
-      });
-    }
-    if (copy) {
-      copy.addEventListener("click", function () { copyValue(inp); });
-    }
-    if (!isGh) {
-      inp.addEventListener("input", saveSettings);
-    }
-  }
-  wireKey(input);
-  wireKey(googleInput);
-  var ghTokenInput = document.getElementById("ghToken");
-  if (ghTokenInput) wireKey(ghTokenInput);
 
   seg.addEventListener("click", function (e) {
     var b = e.target.closest("button[data-provider]");
@@ -394,21 +263,6 @@
     });
   }
 
-  /* Control colapsable de ajustes del repositorio */
-  var ghSettingsHead = document.getElementById("ghSettingsHead");
-  var ghSettingsToggle = document.getElementById("ghSettingsToggle");
-  var ghSettingsBody = document.getElementById("ghSettingsBody");
-  if (ghSettingsHead && ghSettingsToggle && ghSettingsBody && window.Collapsible) {
-    ghSettingsHead.addEventListener("click", function (e) {
-      /* Prevenir interferencia con botones o enlaces internos si los hubiera en el header */
-      if (e.target.closest("button") && e.target.closest("button") !== ghSettingsToggle) return;
-      var isClosed = Collapsible.isCollapsed(ghSettingsToggle);
-      Collapsible.set(ghSettingsToggle, ghSettingsBody, !isClosed, {
-        expandLabel: "Expandir ajustes",
-        collapseLabel: "Colapsar ajustes"
-      });
-    });
-  }
 })();
 </script>
 </body>

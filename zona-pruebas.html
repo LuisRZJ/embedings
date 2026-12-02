@@ -169,13 +169,7 @@ pre{background:var(--c-panel);border:1px solid var(--c-border);border-radius:10p
     <a class="btn-ghost" href="index.html" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px">← Volver</a>
     <button class="btn-ghost" type="button" data-open-theme style="margin-top:0;margin-bottom:18px">⚙ Ajustes de tema</button>
 
-    <div class="grp">
-      <label for="apiKey">Clave de OpenRouter <span class="val"><a href="https://openrouter.ai/keys" target="_blank" rel="noopener">Crear clave ↗</a></span></label>
-      <div class="row">
-        <input class="hexin" id="apiKey" type="password" placeholder="sk-or-v1-..." autocomplete="off" spellcheck="false" aria-label="Clave de API de OpenRouter">
-        <button class="btn-mini" id="toggleKey" type="button">Mostrar</button>
-      </div>
-    </div>
+    <div class="grp app-access" data-app-access></div>
 
     <div class="grp">
       <label for="modelId">ID del modelo <span class="val"><a href="https://openrouter.ai/models?filter=embeddings" target="_blank" rel="noopener">Ver modelos ↗</a></span></label>
@@ -299,7 +293,7 @@ pre{background:var(--c-panel);border:1px solid var(--c-border);border-radius:10p
     </section>
 
     <footer class="foot">
-      <span>Endpoint: <code>POST openrouter.ai/api/v1/embeddings</code></span>
+      <span>Función de IA <code>POST /api/ai</code></span>
       <a href="https://openrouter.ai/docs/api-reference/embeddings" target="_blank" rel="noopener">Documentación ↗</a>
     </footer>
   </main>
@@ -383,6 +377,7 @@ pre{background:var(--c-panel);border:1px solid var(--c-border);border-radius:10p
 <script src="componentes/collapsible/collapsible.js"></script>
 <script src="componentes/navegacion/navegacion.js"></script>
 <script src="componentes/model-select/model-select.js"></script>
+<script src="componentes/perfil-sync/acceso.js"></script>
 <script src="componentes/perfil-sync/perfil-sync.js"></script>
 <script>
 "use strict";
@@ -661,18 +656,15 @@ function providerConfigs(){
   /* Lee las valores actuales guardados (sin tocar DOM) para fallback. */
   var d = {};
   try { d = JSON.parse(localStorage.getItem(LS_KEY) || "{}") || {}; } catch (e) { d = {}; }
-  var uiKey = $("#apiKey") ? $("#apiKey").value.trim() : "";
   var uiModel = $("#modelId") ? $("#modelId").value.trim() : "";
   var uiGen = $("#genModelId") ? $("#genModelId").value.trim() : "";
   var orCfg = {
     id: "openrouter", name: "OpenRouter",
-    key: primaryProvider === "openrouter" ? uiKey : (d.key || ""),
     embed: primaryProvider === "openrouter" ? uiModel : (d.model || ""),
     chat: primaryProvider === "openrouter" ? uiGen : (d.genModel || "")
   };
   var gCfg = {
     id: "google", name: "Google",
-    key: primaryProvider === "google" ? uiKey : (d.googleKey || ""),
     embed: primaryProvider === "google" ? uiModel : (d.googleModel || ""),
     chat: primaryProvider === "google" ? uiGen : (d.googleGenModel || "")
   };
@@ -684,7 +676,7 @@ function orderedProviders(kind){
   var cfgs = providerConfigs();
   var primary = cfgs.find(c => c.id === primaryProvider) || cfgs[0];
   var secondary = cfgs.find(c => c.id !== primaryProvider);
-  var list = [primary, secondary].filter(c => c.key && c[kind]);
+  var list = [primary, secondary].filter(c => AppSession.providers[c.id] && c[kind]);
   return list;
 }
 
@@ -710,12 +702,6 @@ function persistFailCounts(){
 function updateProviderUI(){
   var isGoogle = primaryProvider === "google";
   /* Etiquetas de la barra lateral (solo lectura, el proveedor se define en Ajustes). */
-  var apiLabel = document.querySelector('label[for="apiKey"]');
-  if (apiLabel) {
-    var href = isGoogle ? "https://aistudio.google.com/apikey" : "https://openrouter.ai/keys";
-    apiLabel.innerHTML = "Clave de " + (isGoogle ? "Google" : "OpenRouter") +
-      ' <span class="val"><a href="' + href + '" target="_blank" rel="noopener">Crear clave ↗</a></span>';
-  }
   var mLabel = document.querySelector('label[for="modelId"]');
   if (mLabel) {
     var mh = isGoogle
@@ -729,15 +715,12 @@ function updateProviderUI(){
   if (mInput) mInput.setAttribute("data-model-type", isGoogle ? "gembeddings" : "embeddings");
   if (gInput) gInput.setAttribute("data-model-type", isGoogle ? "gchat" : "chat");
   /* Pie: endpoint del principal. */
-  var footCode = document.querySelector(".foot code");
   var footLink = document.querySelector(".foot a");
-  if (footCode && footLink) {
+  if (footLink) {
     if (isGoogle) {
-      footCode.textContent = "POST generativelanguage.googleapis.com/v1beta/models";
       footLink.href = "https://ai.google.dev/gemini-api/docs/models";
       footLink.textContent = "Documentación ↗";
     } else {
-      footCode.textContent = "POST openrouter.ai/api/v1/embeddings";
       footLink.href = "https://openrouter.ai/docs/api-reference/embeddings";
       footLink.textContent = "Documentación ↗";
     }
@@ -753,7 +736,6 @@ function saveSettings(){
     var data = {
       model: prev.model, genModel: prev.genModel,
       googleModel: prev.googleModel, googleGenModel: prev.googleGenModel,
-      googleKey: prev.googleKey, key: prev.key,
       primaryProvider: primaryProvider,
       failOpenRouter: failOpenRouter, failGoogle: failGoogle,
       dimensions: $("#dimensions").value.trim(),
@@ -763,17 +745,13 @@ function saveSettings(){
       inputType,
       updatedAt: new Date().toISOString()
     };
-    if (prev.githubSync) data.githubSync = prev.githubSync;
     if (prev.autoBackup !== undefined) data.autoBackup = prev.autoBackup;
     if (primaryProvider === "google") {
-      data.googleKey = $("#apiKey").value.trim();
       data.model = prev.model;
       data.genModel = prev.genModel;
       data.googleModel = $("#modelId").value.trim();
       data.googleGenModel = $("#genModelId").value.trim();
     } else {
-      data.googleKey = prev.googleKey;
-      data.key = $("#apiKey").value.trim();
       data.model = $("#modelId").value.trim();
       data.genModel = $("#genModelId").value.trim();
       data.googleModel = prev.googleModel;
@@ -802,11 +780,9 @@ function loadSettings(){
       failOpenRouter = Number.isFinite(d.failOpenRouter) ? d.failOpenRouter : 0;
       failGoogle = Number.isFinite(d.failGoogle) ? d.failGoogle : 0;
       if(primaryProvider === "google"){
-        if(d.googleKey) $("#apiKey").value = d.googleKey;
         if(d.googleModel) $("#modelId").value = d.googleModel;
         if(d.googleGenModel) $("#genModelId").value = d.googleGenModel;
       } else {
-        if(d.key) $("#apiKey").value = d.key;
         if(d.model) $("#modelId").value = d.model;
         if(d.genModel) $("#genModelId").value = d.genModel;
       }
@@ -833,114 +809,65 @@ function cosine(a,b){
   return denom===0 ? 0 : dot/denom;
 }
 
-async function openRouterEmbeddings(inputs, key, model){
-  if(!key) throw new Error("Falta la clave de API de OpenRouter.");
-  if(!model) throw new Error("Falta el ID del modelo de embedding.");
-  if(!inputs.length) throw new Error("No hay textos para enviar.");
-  const body = { model, input: inputs };
-  const dims = $("#dimensions").value.trim();
-  if(dims){ const n = parseInt(dims,10); if(!Number.isNaN(n) && n>0) body.dimensions = n; }
+async function providerEmbeddings(inputs, cfg){
   const t0 = performance.now();
-  const dl = deadlineSignal(null, GEN_LIMITS.maxMs);
-  let res;
-  try {
-    res = await fetch("https://openrouter.ai/api/v1/embeddings", {
-      method: "POST",
-      headers: {
-        "Authorization": "Bearer " + key,
-        "Content-Type": "application/json",
-        "HTTP-Referer": location.href,
-        "X-Title": "Clasificador Embeddings"
-      },
-      body: JSON.stringify(body),
-      signal: dl.signal
-    });
-  } finally { dl.clear(); }
-  const ms = Math.round(performance.now()-t0);
-  let json;
-  try{ json = await res.json(); }catch(e){ json = null; }
-  if(!res.ok){
-    const msg = json?.error?.message || json?.message || `HTTP ${res.status} ${res.statusText}`;
-    const code = json?.error?.code ? ` (code: ${json.error.code})` : "";
-    if(res.status===401) throw new Error("Clave no válida (401). Revisa tu clave de OpenRouter."+code);
-    if(res.status===404) throw new Error("Modelo no encontrado (404): «"+model+"». Revisa el ID."+code+"\n"+msg);
-    if(res.status===429) throw new Error("Límite de velocidad / cuota (429). Espera unos segundos y reintenta."+code+"\n"+msg);
-    throw new Error("Error de OpenRouter: "+msg+code);
-  }
-  if(!json || !Array.isArray(json.data)) throw new Error("Respuesta inesperada de OpenRouter: "+JSON.stringify(json).slice(0,500));
-  const sorted = [...json.data].sort((a,b)=>(a.index??0)-(b.index??0));
-  return { embeddings: sorted.map(d=>d.embedding), model: (json.model||model)+" (OpenRouter)", usage: json.usage||null, ms };
-}
+  const dimensions = parseInt($("#dimensions").value, 10) || undefined;
+  const embeddings = [];
+  let usage = null;
+  let model = cfg.embed;
+  let batch = [];
+  let size = 0;
+  const encoder = new TextEncoder();
 
-function toGoogleContent(input){
-  /* Convierte input OpenRouter (string o {content:[...]}) a Content de Google. */
-  if (typeof input === "string") return { parts: [{ text: input }] };
-  if (input && Array.isArray(input.content)) {
-    var parts = [];
-    for (const p of input.content) {
-      if (p.type === "text" && typeof p.text === "string") parts.push({ text: p.text });
-      else if (p.type === "image_url" && p.image_url && typeof p.image_url.url === "string") {
-        var m = p.image_url.url.match(/^data:([^;,]+);base64,(.*)$/s);
-        if (!m) throw new Error("Imagen no soportada para Google (se esperaba data URL).");
-        parts.push({ inline_data: { mime_type: m[1] || "image/jpeg", data: m[2] } });
-      }
+  async function sendBatch(){
+    const res = await AppSession.request("/api/ai", {
+      method: "POST",
+      body: { provider: cfg.id, operation: "embeddings", model: cfg.embed, dimensions, inputs: batch }
+    });
+    const data = await res.json();
+    embeddings.push(...data.embeddings);
+    model = data.model;
+    if (data.usage) {
+      usage ||= {};
+      for (const [field, count] of Object.entries(data.usage)) usage[field] = (usage[field] || 0) + count;
     }
-    if (parts.length) return { parts };
+    batch = [];
+    size = 0;
   }
-  throw new Error("Entrada no soportada para Google.");
+
+  for (const input of inputs) {
+    const bytes = encoder.encode(JSON.stringify(input)).length;
+    if (batch.length && (batch.length === 16 || size + bytes > 3600000)) await sendBatch();
+    batch.push(input);
+    size += bytes;
+  }
+  if (batch.length) await sendBatch();
+  return { embeddings, model: model + " (" + cfg.name + ")", usage, ms: Math.round(performance.now() - t0) };
 }
 
-async function googleEmbeddings(inputs, key, model){
-  if(!key) throw new Error("Falta la clave de API de Google.");
-  if(!model) throw new Error("Falta el ID del modelo de embedding.");
-  if(!inputs.length) throw new Error("No hay textos para enviar.");
-  var short = model.replace(/^models\//, "");
-  var dimsRaw = $("#dimensions").value.trim();
-  var dims = dimsRaw ? parseInt(dimsRaw, 10) : NaN;
-  var requests = inputs.map(function (inp) {
-    var req = { model: "models/" + short, content: toGoogleContent(inp) };
-    if (Number.isFinite(dims) && dims > 0) req.output_dimensionality = dims;
-    return req;
-  });
-  var t0 = performance.now();
-  var dl = deadlineSignal(null, GEN_LIMITS.maxMs);
-  let res;
-  try {
-    res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(short) + ":batchEmbedContents", {
-      method: "POST",
-      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
-      body: JSON.stringify({ requests: requests }),
-      signal: dl.signal
-    });
-  } finally { dl.clear(); }
-  var ms = Math.round(performance.now() - t0);
-  var json;
-  try { json = await res.json(); } catch (e) { json = null; }
-  if (!res.ok) {
-    var msg = (json && json.error && json.error.message) || (json && json.message) || ("HTTP " + res.status + " " + res.statusText);
-    if (res.status === 400 || res.status === 401 || res.status === 403) throw new Error("Clave no válida (" + res.status + "). Revisa tu clave de Google.\n" + msg);
-    if (res.status === 404) throw new Error("Modelo no encontrado (404): «" + model + "». Revisa el ID.\n" + msg);
-    if (res.status === 429) throw new Error("Límite de velocidad / cuota (429). Espera unos segundos y reintenta.\n" + msg);
-    throw new Error("Error de Google: " + msg);
+async function requireProvider(kind){
+  await AppSession.ready;
+  if (!AppSession.configured) throw new Error("El acceso al servidor aún no está disponible.");
+  if (!AppSession.authenticated) {
+    AppSession.focusLogin();
+    throw new Error("Inicia sesión para continuar.");
   }
-  if (!json || !Array.isArray(json.embeddings)) throw new Error("Respuesta inesperada de Google: " + JSON.stringify(json).slice(0,500));
-  return { embeddings: json.embeddings.map(function (e) { return e.values; }), model: model + " (Google)", usage: null, ms: ms };
+  const order = orderedProviders(kind);
+  if (!order.length) throw new Error("Configura una clave en Vercel y elige un modelo para ese proveedor en Ajustes.");
+  return order;
 }
 
 async function getEmbeddings(inputs){
-  var order = orderedProviders("embed");
-  if (!order.length) throw new Error("Falta la clave de API (sin proveedor configurado).");
+  var order = await requireProvider("embed");
   var lastErr = null;
   for (var i = 0; i < order.length; i++) {
     var cfg = order[i];
     try {
-      var res = cfg.id === "google"
-        ? await googleEmbeddings(inputs, cfg.key, cfg.embed)
-        : await openRouterEmbeddings(inputs, cfg.key, cfg.embed);
+      var res = await providerEmbeddings(inputs, cfg);
       resetFail(cfg.id);
       return res;
     } catch (e) {
-      if (e && e.name === "AbortError") throw e;
+      if (e && (e.name === "AbortError" || e.code === "SESSION_REQUIRED")) throw e;
       bumpFail(cfg.id);
       lastErr = e;
       /* Solo tras FAIL_THRESHOLD fallos seguidos se intenta el respaldo. */
@@ -966,85 +893,24 @@ const GEN_LIMITS = {
   idleMs: 15000           /* tope sin recibir tokens (15 s) */
 };
 
-/* Combina la señal del usuario (cancelar) con un plazo total.
-   El plazo expira con TimeoutError (cuenta como fallo y admite
-   fallback); el aborto del usuario conserva AbortError (no cuenta). */
-function deadlineSignal(userSignal, ms){
-  if (!ms) return { signal: userSignal || undefined, clear: function () {} };
-  if (typeof AbortSignal.timeout === "function") {
-    var t = AbortSignal.timeout(ms);
-    if (!userSignal) return { signal: t, clear: function () {} };
-    if (typeof AbortSignal.any === "function") {
-      return { signal: AbortSignal.any([userSignal, t]), clear: function () {} };
-    }
-  }
-  var ctl = new AbortController();
-  var to = setTimeout(function () {
-    ctl.abort(new DOMException("Tiempo agotado (" + Math.round(ms / 1000) + "s)", "TimeoutError"));
-  }, ms);
-  var onAbort = function () { ctl.abort(userSignal && userSignal.reason ? userSignal.reason : new DOMException("Aborted", "AbortError")); };
-  if (userSignal) {
-    if (userSignal.aborted) ctl.abort(userSignal.reason);
-    else userSignal.addEventListener("abort", onAbort, { once: true });
-  }
-  return {
-    signal: ctl.signal,
-    clear: function () {
-      clearTimeout(to);
-      if (userSignal && userSignal.removeEventListener) userSignal.removeEventListener("abort", onAbort);
-    }
-  };
-}
-/* Modelos conocidos con razonamiento (heurística por nombre) */
-const REASONING_HINTS = ["reasoning", "thinking", "deepseek-r", "o1", "o3", "o4", "gemini-2.5", "claude-3.7", "claude-4", "qwen3", "grok-4", "kimi-k2"];
 function modelHasReasoning(model){
   const m = (model || "").toLowerCase();
   return REASONING_HINTS.some(h => m.includes(h));
 }
-async function openRouterChat(model, messages, onEvent, signal, opts, key){
-  if(!key) throw new Error("Falta la clave de API de OpenRouter.");
-  if(!model) throw new Error("Falta el ID del modelo generador. Configúralo en el panel lateral.");
+async function openRouterChat(model, messages, onEvent, signal, opts){
   const emit = typeof onEvent === "function" ? onEvent : ()=>{};
   const t0 = performance.now();
   let lastTokenAt = t0;
   let stoppedBy = null;   /* "max_tokens" | "max_chars" | "max_chunks" | "timeout" | "idle" */
   emit({ type: "status", text: "Conectando con OpenRouter…" });
-  var baseTokens = (opts && Number.isFinite(opts.maxTokens) && opts.maxTokens > 0) ? opts.maxTokens : GEN_LIMITS.maxTokens;
-  const body = { model, messages, temperature: 0.5, max_tokens: baseTokens, stream: true, stream_options: { include_usage: true } };
-  /* Control de razonamiento: desactivado = esfuerzo medio-bajo */
-  if(opts && opts.reasoning === false){
-    body.reasoning = { effort: "low", exclude: true };
-    body.max_tokens = baseTokens + 2000; /* margen extra: el razonamiento también consume tokens */
-  }else if(opts && opts.reasoning === true){
-    body.reasoning = { effort: "medium" };
-    body.max_tokens = baseTokens + 2000;
-  }
-  const dl = deadlineSignal(signal, GEN_LIMITS.maxMs);
-  let res;
-  try {
-    res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Authorization": "Bearer " + key,
-        "Content-Type": "application/json",
-        "HTTP-Referer": location.href,
-        "X-Title": "Clasificador Embeddings"
-      },
-      body: JSON.stringify(body),
-      signal: dl.signal
-    });
-  } finally { dl.clear(); }
-  emit({ type: "status", text: `Respuesta HTTP ${res.status} · esperando tokens…` });
-  if(!res.ok || !res.body){
-    let json = null;
-    try{ json = await res.clone().json(); }catch(e){}
-    const msg = json?.error?.message || json?.message || `HTTP ${res.status} ${res.statusText}`;
-    const code = json?.error?.code ? ` (code: ${json.error.code})` : "";
-    if(res.status===401) throw new Error("Clave no válida (401). Revisa tu clave de OpenRouter."+code);
-    if(res.status===404) throw new Error("Modelo no encontrado (404): «"+model+"». Revisa el ID."+code+"\n"+msg);
-    if(res.status===429) throw new Error("Límite de velocidad / cuota (429). Espera unos segundos y reintenta."+code+"\n"+msg);
-    throw new Error("Error de OpenRouter: "+msg+code);
-  }
+  const res = await AppSession.request("/api/ai", {
+    method: "POST",
+    body: { provider: "openrouter", operation: "chat", model, messages,
+      maxTokens: opts?.maxTokens, reasoning: opts?.reasoning },
+    signal
+  });
+  emit({ type: "status", text: "Esperando tokens…" });
+  if (!res.body) throw new Error("OpenRouter devolvió una respuesta vacía.");
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -1106,78 +972,25 @@ async function openRouterChat(model, messages, onEvent, signal, opts, key){
   return content;
 }
 
-async function googleChat(model, messages, onEvent, signal, opts, key){
-  if(!key) throw new Error("Falta la clave de API de Google.");
-  if(!model) throw new Error("Falta el ID del modelo generador. Configúralo en Ajustes.");
+async function googleChat(model, messages, onEvent, signal, opts){
   const emit = typeof onEvent === "function" ? onEvent : ()=>{};
   const t0 = performance.now();
   emit({ type: "status", text: "Conectando con Google…" });
-  if (signal && signal.aborted) throw new DOMException("Aborted", "AbortError");
-  /* OpenAI -> Google: system como systemInstruction. */
-  let systemText = "";
-  let contents = [];
-  for (const m of messages) {
-    const text = typeof m.content === "string" ? m.content : JSON.stringify(m.content);
-    if (m.role === "system") systemText += (systemText ? "\n" : "") + text;
-    else if (m.role === "assistant") contents.push({ role: "model", parts: [{ text: text }] });
-    else contents.push({ role: "user", parts: [{ text: text }] });
-  }
-  if (!contents.length) contents.push({ role: "user", parts: [{ text: "" }] });
-  const short = model.replace(/^models\//, "");
-  var baseTokensG = (opts && Number.isFinite(opts.maxTokens) && opts.maxTokens > 0) ? opts.maxTokens : GEN_LIMITS.maxTokens;
-  const body = {
-    contents: contents,
-    generationConfig: {
-      temperature: 0.5,
-      maxOutputTokens: baseTokensG + (opts ? 2000 : 0)
-    }
-  };
-  if (systemText) body.systemInstruction = { parts: [{ text: systemText }] };
-  let res;
-  var dlG = deadlineSignal(signal, GEN_LIMITS.maxMs);
-  try {
-    res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(short) + ":generateContent", {
-      method: "POST",
-      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: dlG.signal
-    });
-  } catch (e) {
-    if (e && e.name === "AbortError") throw e;
-    throw new Error("Error de red con Google: " + (e && e.message ? e.message : e));
-  } finally { dlG.clear(); }
-  emit({ type: "status", text: "Respuesta HTTP " + res.status + " · procesando…" });
-  let json;
-  try { json = await res.json(); } catch (e) { json = null; }
-  if (!res.ok) {
-    var msg = (json && json.error && json.error.message) || (json && json.message) || ("HTTP " + res.status + " " + res.statusText);
-    if (res.status === 400 || res.status === 401 || res.status === 403) throw new Error("Clave no válida (" + res.status + "). Revisa tu clave de Google.\n" + msg);
-    if (res.status === 404) throw new Error("Modelo no encontrado (404): «" + model + "». Revisa el ID.\n" + msg);
-    if (res.status === 429) throw new Error("Límite de velocidad / cuota (429). Espera unos segundos y reintenta.\n" + msg);
-    throw new Error("Error de Google: " + msg);
-  }
-  let content = "";
-  try {
-    const cand = json && json.candidates && json.candidates[0];
-    content = cand && cand.content && Array.isArray(cand.content.parts)
-      ? cand.content.parts.map(p => p.text || "").join("")
-      : "";
-  } catch (e) { content = ""; }
-  if (!content) throw new Error("El modelo no devolvió contenido.");
-  const usage = json && json.usageMetadata
-    ? { total_tokens: json.usageMetadata.totalTokenCount ?? null, completion_tokens: json.usageMetadata.candidatesTokenCount ?? null }
-    : null;
+  const maxTokens = (opts?.maxTokens || GEN_LIMITS.maxTokens) + (opts ? 2000 : 0);
+  const res = await AppSession.request("/api/ai", {
+    method: "POST",
+    body: { provider: "google", operation: "chat", model, messages, maxTokens },
+    signal
+  });
+  const { content, usage } = await res.json();
   const chunks = Math.max(1, Math.ceil(content.length / 200));
   emit({ type: "token", text: content, chunks: chunks });
   emit({ type: "done", ms: Math.round(performance.now() - t0), chunks: chunks, usage: usage, finishReason: null, stoppedBy: null });
   return content;
 }
 
-async function chatCompletion(model, messages, onEvent, signal, opts){
-  var order = orderedProviders("chat");
-  if (!order.length) throw new Error("Falta la clave de API (sin proveedor configurado).");
-  /* El `model` del llamador corresponde al principal; para el respaldo
-     se usa su propio modelo de chat. */
+async function chatCompletion(messages, onEvent, signal, opts){
+  var order = await requireProvider("chat");
   var tokens = 0;
   var wrapped = typeof onEvent === "function"
     ? function (ev) { if (ev && ev.type === "token") tokens++; onEvent(ev); }
@@ -1185,16 +998,16 @@ async function chatCompletion(model, messages, onEvent, signal, opts){
   var lastErr = null;
   for (var i = 0; i < order.length; i++) {
     var cfg = order[i];
-    var useModel = i === 0 ? model : cfg.chat;
+    var useModel = cfg.chat;
     try {
       var content = cfg.id === "google"
-        ? await googleChat(useModel, messages, wrapped, signal, opts, cfg.key)
-        : await openRouterChat(useModel, messages, wrapped, signal, opts, cfg.key);
+        ? await googleChat(useModel, messages, wrapped, signal, opts)
+        : await openRouterChat(useModel, messages, wrapped, signal, opts);
       resetFail(cfg.id);
       lastChatInfo = { model: useModel, provider: cfg.id };
       return content;
     } catch (e) {
-      if (e && e.name === "AbortError") throw e;
+      if (e && (e.name === "AbortError" || e.code === "SESSION_REQUIRED")) throw e;
       /* Si ya salio contenido, no se puede reintentar con otro proveedor. */
       if (tokens > 0) throw e;
       bumpFail(cfg.id);
@@ -1284,15 +1097,13 @@ async function generateCategories(){
   if(count !== null && count > 30) count = 30;
   try{
     if(!topic) throw new Error("Escribe sobre qué deben ser las categorías.");
-    const model = $("#genModelId").value.trim();
-    if(!orderedProviders("chat").length) throw new Error("Define el ID del modelo generador en Ajustes.");
     btn.disabled = true; btn.textContent = "Generando…";
     const existing = categories.map(c=>c.name).filter(Boolean);
     /* Si el campo de número está vacío, la IA infiere la cantidad del texto del tema */
     const countInstruction = count !== null
       ? `Crea exactamente ${count} categorías para clasificar textos sobre ese tema.\n`
       : `Si el tema indica una cantidad (número o palabra como "cinco"), crea exactamente esa cantidad de categorías. Si no indica ninguna, crea 3.\n`;
-    const content = await chatCompletion(model, [
+    const content = await chatCompletion([
       { role: "system", content: "Diseñas esquemas de clasificación de textos. Respondes SIEMPRE con JSON válido y nada más: sin explicaciones ni bloques de código." },
       { role: "user", content:
         `Tema: ${topic}\n` +
@@ -1409,7 +1220,7 @@ function requestExpandExamples(index, btn){
   const name = (cat.name || "").trim();
   if(!name){ showToast("Falta el nombre de la categoría", "Escribe un nombre antes de generar ejemplos."); return; }
   const genModel = $("#genModelId").value.trim();
-  if(!orderedProviders("chat").length){ showToast("Falta el modelo generador", "Defínelo en Ajustes (o en el panel lateral)."); return; }
+  if(!providerConfigs().some(cfg => cfg.chat)){ showToast("Falta el modelo generador", "Defínelo en Ajustes (o en el panel lateral)."); return; }
   pendingExpand = { index, btn };
   $("#genProgress").hidden = true;
   $("#confirmGenOk").disabled = false;
@@ -1452,7 +1263,7 @@ $("#confirmGenOk").addEventListener("click", async ()=>{
     const model = $("#genModelId").value.trim();
     const reasoningOn = $("#reasonToggle").hidden ? null : $("#reasonCheck").checked;
     logLine(`Modelo: ${model} · Categoría: ${name} · Razonamiento: ${reasoningOn === null ? "n/a" : (reasoningOn ? "activado" : "desactivado (esfuerzo bajo)")}`);
-    const content = await chatCompletion(model, [
+    const content = await chatCompletion([
       { role: "system", content: "Amplías la descripción de una categoría de clasificación. Respondes SIEMPRE con JSON válido y nada más: sin explicaciones ni bloques de código." },
       { role: "user", content:
         `Categoría: ${name}\n` +
@@ -1530,10 +1341,9 @@ function scheduleAutoTest(delay = 900){
 }
 
 async function autoTestConnection(){
-  const key = $("#apiKey").value.trim();
-  const model = $("#modelId").value.trim();
-  if(!key || !model || testing) return;      /* sin datos: no se prueba */
-  const signature = key + "|" + model;
+  await AppSession.ready;
+  if (!AppSession.authenticated || !orderedProviders("embed").length || testing) return;
+  const signature = [primaryProvider, $("#modelId").value.trim(), $("#dimensions").value.trim()].join("|");
   if(signature === lastOkSignature) return;  /* ya validado */
   testing = true;
   try{
@@ -1541,7 +1351,7 @@ async function autoTestConnection(){
     lastOkSignature = signature;
   }catch(e){
     lastOkSignature = "";
-    showToast("No se pudo conectar con OpenRouter", e.message);
+    showToast("No se pudo comprobar el modelo", e.message);
   }finally{
     testing = false;
   }
@@ -1600,7 +1410,7 @@ async function classifyWithLlm(ctx){
     const t0 = performance.now();
     const catList = ctx.cats.map((c,i)=>`${i+1}. ${c.name}${c.proto ? " — " + c.proto : ""}`).join("\n");
     const items = ctx.entries.map((e,i)=>`${i+1}. ${e.label}`).join("\n");
-    const content = await chatCompletion(model, [
+    const content = await chatCompletion([
       { role: "system", content: "Clasificas textos en una de las categorías dadas. Respondes SIEMPRE con JSON válido y nada más: sin explicaciones ni bloques de código." },
       { role: "user", content:
         `Categorías:\n${catList}\n\n` +
@@ -1743,13 +1553,6 @@ $("#copyJsonBtn").addEventListener("click", async ()=>{
   catch(e){ showToast("No se pudo copiar", e.message); }
 });
 
-$("#toggleKey").addEventListener("click", ()=>{
-  const el = $("#apiKey");
-  const show = el.type === "password";
-  el.type = show ? "text" : "password";
-  $("#toggleKey").textContent = show ? "Ocultar" : "Mostrar";
-});
-
 $("#exampleBtn").addEventListener("click", ()=>{
   if(inputType === "image"){
     images = [
@@ -1774,12 +1577,15 @@ $("#exampleBtn").addEventListener("click", ()=>{
   }
 });
 /* Guardado automático mientras se escribe + prueba de conexión al terminar */
-["apiKey","modelId","dimensions"].forEach(id=>{
+["modelId","dimensions"].forEach(id=>{
   $("#"+id).addEventListener("input", ()=> saveSettings());
   $("#"+id).addEventListener("change", ()=> scheduleAutoTest());
 });
 $("#genModelId").addEventListener("input", ()=> saveSettings());
 
+document.addEventListener("classifier-session-change", () => {
+  if (AppSession.authenticated) scheduleAutoTest(400);
+});
 loadSettings();
 if (window.PerfilSync) {
   window.PerfilSync.init();
